@@ -1,6 +1,7 @@
 ﻿using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
+using PrinterTool.Core.Cleanup;
 using PrinterTool.Core.Client;
 using PrinterTool.Core.Diagnostics;
 using PrinterTool.Core.Infrastructure;
@@ -62,6 +63,8 @@ internal static class Cli
           ip-show | ip-static <ip> <mask> <gateway> [dns1] [dns2] | ip-dhcp | ip-free
           discover | list-remote <ip>
           install-driver <infPath> [modelName]    (pnputil /add-driver, tuỳ chọn Add-PrinterDriver)
+          cleanup-scan                            (chỉ đọc: quét các danh mục dọn dẹp, in số file + dung lượng)
+          cleanup-run <id...|default> [--yes]     (dọn các danh mục đã chọn; hỏi y/N nếu không có --yes; id lấy từ cleanup-scan)
           make-password-hash [đường dẫn]          (tạo applock.hash: nhập mật khẩu 2 lần, ẩn; KHÔNG cần mở khoá; mặc định ghi vào src\PrinterTool\AppLock\)
           app-lock                                (xoá "nhớ mở khoá 8 giờ" trên máy này)
         """;
@@ -747,6 +750,45 @@ internal static class Cli
                     return r.Success ? ExitOk : ExitFail;
                 }
                 return ExitOk;
+            }
+
+            case "cleanup-scan":
+            {
+                var svc = new CleanupService();
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var cats = svc.BuildCategories();
+                var res = await svc.ScanAsync(cats, null, ct);
+                foreach (var r in res)
+                    Console.WriteLine($"{r.Category.Id}\t{(r.Category.DefaultChecked ? "[x]" : "[ ]")}\t{r.Category.Name}\t{r.FileCount} file\t{CleanupFormat.Bytes(r.Bytes)}\t{r.Elapsed.TotalMilliseconds:0} ms{(r.Note is null ? "" : "\t" + r.Note)}{(r.Error is null ? "" : "\tLỖI: " + r.Error)}");
+                Console.WriteLine($"TỔNG {res.Sum(r => r.FileCount)} file, {CleanupFormat.Bytes(res.Sum(r => r.Bytes))}; quét xong sau {sw.ElapsedMilliseconds} ms");
+                return ExitOk;
+            }
+            case "cleanup-run":
+            {
+                bool yes = rest.Contains("--yes");
+                var ids = rest.Where(x => x != "--yes").ToList();
+                if (ids.Count == 0) return UsageError("cleanup-run <id...|default> [--yes]");
+                var svc = new CleanupService();
+                var cats = svc.BuildCategories();
+                var known = cats.Select(c => c.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var badId = ids.FirstOrDefault(i => !i.Equals("default", StringComparison.OrdinalIgnoreCase) && !known.Contains(i));
+                if (badId is not null) return UsageError($"Không có danh mục '{badId}'. Có: {string.Join(", ", cats.Select(c => c.Id))}");
+                bool useDefault = ids.Any(i => i.Equals("default", StringComparison.OrdinalIgnoreCase));
+                var chosen = cats.Where(c => (useDefault && c.DefaultChecked) || ids.Contains(c.Id, StringComparer.OrdinalIgnoreCase)).ToList();
+                var scan = (await svc.ScanAsync(chosen, null, ct)).Where(r => r.Bytes > 0 || r.FileCount > 0 || r.Category.Kind != CleanupKind.Files).ToList();
+                foreach (var r in scan) Console.WriteLine($"SẼ DỌN {r.Category.Name}: {r.FileCount} file, {CleanupFormat.Bytes(r.Bytes)}{(r.Note is null ? "" : " (" + r.Note + ")")}");
+                if (scan.Count == 0) { Console.WriteLine("Không có gì để dọn."); return ExitOk; }
+                if (!yes)
+                {
+                    Console.Write($"Xoá {CleanupFormat.Bytes(scan.Sum(r => r.Bytes))} ở {scan.Count} danh mục? (y/N): ");
+                    string? ans = Console.IsInputRedirected ? Console.In.ReadLine() : Console.ReadLine();
+                    if (!string.Equals(ans?.Trim(), "y", StringComparison.OrdinalIgnoreCase)) { Console.WriteLine("Đã huỷ, không xoá gì."); return ExitOk; }
+                }
+                var rep = await svc.RunAsync(scan, null, ct);
+                foreach (var r in rep.Categories)
+                    Console.WriteLine($"{(r.Error is null ? "OK  " : "LỖI")} {r.Name}: giải phóng {CleanupFormat.Bytes(r.FreedBytes)}, xoá {r.DeletedFiles} file, bỏ qua (đang dùng) {r.SkippedFiles}{(r.Cancelled ? " [đã huỷ giữa chừng]" : "")}{(r.Error is null ? "" : " — " + r.Error)}");
+                Console.WriteLine($"TỔNG giải phóng {CleanupFormat.Bytes(rep.FreedBytes)}; dung lượng trống ổ hệ thống thay đổi {(rep.DriveDelta is long d ? CleanupFormat.Bytes(Math.Abs(d)) + (d < 0 ? " (giảm)" : " (tăng)") : "?")}; {rep.Elapsed.TotalSeconds:0.0} s");
+                return rep.Categories.All(r => r.Error is null) && !rep.Cancelled ? ExitOk : ExitFail;
             }
 
             default:
