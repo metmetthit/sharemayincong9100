@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 using PrinterTool.Core.Client;
@@ -15,6 +15,8 @@ using PrinterTool.Core.Printing;
 using PrinterTool.Core.Server;
 using PrinterTool.Core.WebPrint;
 using PrinterTool.Core.Ipp;
+using PrinterTool.Core.Security;
+using PrinterTool.AppLockUi;
 
 namespace PrinterTool;
 
@@ -24,7 +26,9 @@ namespace PrinterTool;
 /// </summary>
 internal static class Cli
 {
-    public const int ExitOk = 0, ExitFail = 1, ExitUsage = 2, ExitError = 3, ExitCancelled = 130;
+    public const int ExitOk = 0, ExitFail = 1, ExitUsage = 2, ExitError = 3, ExitLocked = AppLockPolicy.ExitLocked, ExitCancelled = 130;
+
+    private static bool _consoleAllocated;
 
     private const string Usage = """
         PrinterTool.exe --cli <lệnh> [tham số]
@@ -58,6 +62,8 @@ internal static class Cli
           ip-show | ip-static <ip> <mask> <gateway> [dns1] [dns2] | ip-dhcp | ip-free
           discover | list-remote <ip>
           install-driver <infPath> [modelName]    (pnputil /add-driver, tuỳ chọn Add-PrinterDriver)
+          make-password-hash [đường dẫn]          (tạo applock.hash: nhập mật khẩu 2 lần, ẩn; KHÔNG cần mở khoá; mặc định ghi vào src\PrinterTool\AppLock\)
+          app-lock                                (xoá "nhớ mở khoá 8 giờ" trên máy này)
         """;
 
     // ---------------------------------------------------------------- console
@@ -75,7 +81,7 @@ internal static class Cli
         bool valid = h != IntPtr.Zero && h != new IntPtr(-1);
         if (!valid)
         {
-            if (!AttachConsole(-1)) AllocConsole();
+            if (!AttachConsole(-1)) { AllocConsole(); _consoleAllocated = true; }
             var enc = new UTF8Encoding(false);
             var outH = CreateFileW("CONOUT$", 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
             var errH = CreateFileW("CONOUT$", 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
@@ -101,6 +107,12 @@ internal static class Cli
     public static int Run(string[] args)
     {
         AttachConsoleIfNeeded();
+        // D32: khoá mật khẩu — mọi lệnh --cli trừ make-password-hash (tự gọi lại exe KHÔNG tồn tại: service chạy bằng --service, không qua đây).
+        if (AppLockPolicy.RequiresUnlock(args.Prepend(ServerConstants.CliArgument).ToArray()))
+        {
+            int gate = AppLockRuntime.EnsureUnlockedCli(_consoleAllocated);
+            if (gate != 0) return gate;
+        }
         using var cts = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
         try
@@ -138,6 +150,49 @@ internal static class Cli
     private static bool TryPort(string s, out int port) =>
         int.TryParse(s, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out port) && port is >= 1 and <= 65535;
 
+    /// <summary>--cli make-password-hash [đường dẫn]: tạo file applock.hash. Mật khẩu KHÔNG bao giờ được log hay in ra.</summary>
+    private static int MakePasswordHash(string[] rest)
+    {
+        if (rest.Length > 1) return UsageError("make-password-hash [đường dẫn]");
+        string? outPath = rest.Length == 1 ? rest[0] : AppLockPolicy.FindDefaultHashPath(Directory.GetCurrentDirectory());
+        if (outPath is null)
+        {
+            Console.Error.WriteLine("Không tìm thấy thư mục src\\PrinterTool\\AppLock\\ từ thư mục hiện tại. Hãy chạy trong thư mục dự án, hoặc ghi rõ đường dẫn: --cli make-password-hash <đường dẫn\\applock.hash>");
+            return ExitUsage;
+        }
+        if (Directory.Exists(outPath)) outPath = Path.Combine(outPath, "applock.hash");
+
+        bool interactive = ConsoleSecret.IsInteractive(_consoleAllocated);
+        string? p1, p2;
+        if (interactive)
+        {
+            p1 = ConsoleSecret.ReadHidden("Mật khẩu mới (tối thiểu 6 ký tự): ");
+            if (p1 is null) { Console.Error.WriteLine("Đã hủy."); return ExitCancelled; }
+            if (!AppLockHash.IsAcceptablePassword(p1)) { Console.Error.WriteLine($"Mật khẩu phải có ít nhất {AppLockHash.MinPasswordLength} ký tự."); return ExitFail; }
+            p2 = ConsoleSecret.ReadHidden("Nhập lại mật khẩu: ");
+            if (p2 is null) { Console.Error.WriteLine("Đã hủy."); return ExitCancelled; }
+        }
+        else
+        {
+            // stdin bị chuyển hướng (script/kiểm thử): đọc 2 dòng.
+            try { p1 = Console.In.ReadLine(); p2 = Console.In.ReadLine(); }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException) { p1 = p2 = null; }
+            if (p1 is null || p2 is null) { Console.Error.WriteLine("Cần chạy trong cửa sổ dòng lệnh để nhập mật khẩu (hoặc chuyển hướng 2 dòng vào stdin)."); return ExitUsage; }
+            if (!AppLockHash.IsAcceptablePassword(p1)) { Console.Error.WriteLine($"Mật khẩu phải có ít nhất {AppLockHash.MinPasswordLength} ký tự."); return ExitFail; }
+        }
+        if (!string.Equals(p1, p2, StringComparison.Ordinal)) { Console.Error.WriteLine("Hai lần nhập không khớp. Không ghi file."); return ExitFail; }
+
+        bool existed = File.Exists(outPath);
+        var hash = AppLockHash.Create(p1);
+        string? dir = Path.GetDirectoryName(Path.GetFullPath(outPath));
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        File.WriteAllText(outPath, hash.Serialize(), new UTF8Encoding(false));
+        Logger.Instance.Info($"Đã tạo file băm mật khẩu: {Path.GetFullPath(outPath)}{(existed ? " (ghi đè file cũ)" : "")}");
+        Console.WriteLine($"Đã ghi file băm mật khẩu: {Path.GetFullPath(outPath)}{(existed ? " (đã ghi đè file cũ)" : "")}");
+        Console.WriteLine("Build lại (dotnet publish) để nhúng mật khẩu này vào exe. File này đã được gitignore — KHÔNG đưa lên GitHub.");
+        return ExitOk;
+    }
+
     private static async Task<int> RunAsync(string[] a, CancellationToken ct)
     {
         if (a.Length == 0) return UsageError("Thiếu lệnh.");
@@ -146,6 +201,18 @@ internal static class Cli
 
         switch (cmd)
         {
+            case AppLockPolicy.MakeHashCommand:
+                return MakePasswordHash(rest);
+
+            case AppLockPolicy.LockCommand:
+            {
+                if (AppLockRuntime.IsDevBuild) { Console.WriteLine("Bản phát triển chưa đặt mật khẩu — không có gì để khoá."); return ExitOk; }
+                AppLockRuntime.Service.Lock();
+                Logger.Instance.Info("Đã xoá trạng thái mở khoá (CLI app-lock).");
+                Console.WriteLine("Đã khoá app: lần sau phải nhập lại mật khẩu.");
+                return ExitOk;
+            }
+
             case "list-printers":
             {
                 foreach (var p in await PrinterOps.ListPrintersAsync(ct))

@@ -12,3 +12,6 @@ BanChinhThuc/**/*.pdb
 # Kết quả đo tốc độ và dữ liệu thử tạo lại được
 BanTest/speed/out/
 BanTest/speed/inputs/*.urf
+
+# D32: băm mật khẩu app (tạo bằng --cli make-password-hash) — KHÔNG đưa lên GitHub
+src/PrinterTool/AppLock/applock.hash

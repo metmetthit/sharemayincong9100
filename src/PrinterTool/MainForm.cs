@@ -1,3 +1,4 @@
+using PrinterTool.AppLockUi;
 using PrinterTool.Core.Diagnostics;
 using PrinterTool.Core.Infrastructure;
 
@@ -15,7 +16,7 @@ public sealed class MainForm : Form
 
     public MainForm()
     {
-        Text = $"PrinterTool {AppInfo.Current} - Công cụ máy in cho kỹ thuật viên";
+        Text = $"PrinterTool {AppInfo.Current} - Công cụ máy in cho kỹ thuật viên" + (AppLockRuntime.IsDevBuild ? AppLockRuntime.DevTitleSuffix : "");
         Font = new Font("Segoe UI", 9F);
         MinimumSize = new Size(900, 600);
         StartPosition = FormStartPosition.CenterScreen;
@@ -47,6 +48,15 @@ public sealed class MainForm : Form
         var btnUn = new Button { Text = "Gỡ cài đặt…", AutoSize = true, Dock = DockStyle.Left, Padding = new Padding(8, 2, 8, 2) };
         btnUn.Click += (_, _) => { using var f = new UninstallForm(); f.ShowDialog(this); };
         strip.Controls.Add(btnUn);
+        var btnLock = new Button { Text = "Khoá app", AutoSize = true, Dock = DockStyle.Left, Padding = new Padding(8, 2, 8, 2), Enabled = !AppLockRuntime.IsDevBuild };
+        btnLock.Click += (_, _) =>
+        {
+            if (MessageBox.Show(this, "Khoá app và đóng? Lần sau mở lại phải nhập mật khẩu.", "PrinterTool", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            AppLockRuntime.Service.Lock();
+            Logger.Instance.Info("Đã khoá app (nút Khoá app) — xoá trạng thái mở khoá.");
+            Close();
+        };
+        strip.Controls.Add(btnLock);
         strip.Controls.Add(btn);
         btn.Click += async (_, _) =>
         {

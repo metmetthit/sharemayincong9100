@@ -1,5 +1,7 @@
-﻿# PrinterTool v1.3.1 — Hướng dẫn sử dụng cho kỹ thuật viên
+﻿# PrinterTool v1.4.0 — Hướng dẫn sử dụng cho kỹ thuật viên
 
+> **Mới ở bản 1.4.0: app có mật khẩu.** Mở app (hoặc chạy lệnh `--cli`) phải nhập mật khẩu của chủ tool. Nhập đúng thì **máy đó nhớ 8 giờ**. Sai 5 lần → chờ 1 phút. Nút **Khoá app** (thanh dưới cùng) khoá lại ngay — nên bấm trước khi rời máy khách. Phần đã cài (máy in phát qua mạng, máy trạm, in qua QR, AirPrint/Mopria) **vẫn chạy bình thường, không cần mật khẩu**. Quên / đổi mật khẩu: đặt mật khẩu mới rồi build lại exe (xem mục 9).
+>
 > **Mới ở bản 1.3.1:** in từ điện thoại (AirPrint/Mopria và quét QR) **nhanh hơn 3–5 lần** ở khâu máy chủ xử lý (PDF 1 trang ~1 giây thay vì ~3 giây). Máy in đen trắng được gửi ảnh xám nên dữ liệu gửi máy in nhỏ hơn ~4 lần. Chất lượng in giữ nguyên.
 >
 > **Cập nhật từ bản cũ:** chép đè `PrinterTool.exe` mới → mở tool → tab **Máy chủ (phát IP)** → bấm **Bật phát máy in** (để service chạy nền lên bản mới). Không bấm thì service vẫn chạy bản cũ (in chậm). Cấu hình, PIN, máy in đã phát giữ nguyên.
@@ -197,3 +199,13 @@ Bấm **Bật tất cả (khuyên dùng cho máy chủ)** → máy chủ không 
 
 ## 8. Cổng mạng tool dùng
 TCP 9100+ (in RAW), TCP 9180 (thông tin + gửi driver), UDP 9181 (tìm máy chủ), UDP 161 (trả lời SNMP để in nhanh), TCP 9190 (In qua QR — chỉ mở khi bật), TCP 631 + UDP 5353 (AirPrint/Mopria — chỉ mở khi bật). Tool tự mở tường lửa (mạng Private/Domain).
+
+## 9. Mật khẩu app (từ bản 1.4.0)
+- Mật khẩu gắn sẵn trong `PrinterTool.exe` và `PrinterTool-32bit.exe`: chép sang máy nào cũng phải nhập đúng mật khẩu mới dùng được.
+- Màn hình **PrinterTool — Nhập mật khẩu** hiện khi mở app → gõ mật khẩu → **Mở khoá**. Bấm **Thoát** = đóng app.
+- Nhập đúng: trong **8 giờ** mở lại trên cùng máy không phải nhập. Bấm **Khoá app** để khoá ngay (app đóng lại).
+- Sai **5 lần** → khoá **1 phút** (tắt mở lại app vẫn phải chờ).
+- Dòng lệnh: chạy `PrinterTool.exe --cli <lệnh>` trong cửa sổ PowerShell sẽ hỏi mật khẩu (gõ ẩn, hiện `*`). Chạy bằng script không nhập được → báo "PrinterTool đang khoá", mã thoát 5. `--cli app-lock` = khoá ngay.
+- Service phát máy in **không** bị khoá: máy chủ khởi động lại vẫn phát máy in bình thường.
+- **Đổi / quên mật khẩu** (làm trên máy có mã nguồn): trong thư mục dự án chạy `dotnet run --project src\PrinterTool -- --cli make-password-hash`, nhập mật khẩu mới 2 lần, rồi build lại exe. Exe cũ vẫn dùng mật khẩu cũ.
+- Lưu ý: khoá này chặn người dùng thông thường; người rành phần mềm vẫn có thể bẻ khoá file exe.

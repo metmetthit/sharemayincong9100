@@ -24,7 +24,7 @@ public sealed record SharedPrinterLine(string Name, int Port, string Mode, strin
 public sealed record SummaryData(
     DateTime GeneratedAt, string ToolVersion, string MachineName, string WindowsInfo, bool IsAdmin, string ServiceState,
     IReadOnlyList<SharedPrinterLine> SharedPrinters, IReadOnlyList<string> PortOwners, AdapterInfo? Adapter,
-    IReadOnlyList<string> RecentIssues, IReadOnlyList<string> CollectorErrors, string NetworkCategory = "không xác định", string Power = "không xác định", IReadOnlyList<string>? PrinterHealth = null, int PendingJobs = 0, string WebPrint = "không xác định", string AirPrint = "không xác định");
+    IReadOnlyList<string> RecentIssues, IReadOnlyList<string> CollectorErrors, string NetworkCategory = "không xác định", string Power = "không xác định", IReadOnlyList<string>? PrinterHealth = null, int PendingJobs = 0, string WebPrint = "không xác định", string AirPrint = "không xác định", string AppLock = "không xác định");
 
 public static class SummaryFormatter
 {
@@ -54,6 +54,7 @@ public static class SummaryFormatter
         sb.AppendLine($"Lệnh in đang chờ: {d.PendingJobs}");
         sb.AppendLine($"In qua QR (điện thoại): {d.WebPrint}");
         sb.AppendLine($"AirPrint / Mopria (nút In của điện thoại): {d.AirPrint}");
+        sb.AppendLine($"Khoá mật khẩu: {d.AppLock}");
         if (d.PrinterHealth is { Count: > 0 }) { sb.AppendLine("Tình trạng máy in:"); foreach (string h in d.PrinterHealth) sb.AppendLine("- " + h); }
         if (d.Adapter is null) sb.AppendLine("(không đọc được)");
         else
@@ -322,7 +323,7 @@ public static class StandardCollectors
                 try { svc = ServiceManager.DescribeStatus(ServiceManager.GetStatus()); } catch (Exception ex) { svc = "không đọc được: " + ex.Message; }
 
                 var data = new SummaryData(DateTime.Now, AppInfo.Current, Environment.MachineName, WindowsInfo(), IsAdmin(), svc, shared,
-                    listeners.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList(), ad, LastIssues(RecentLogLines()), Array.Empty<string>(), await NetDescribeAsync(ad, ct), await PowerDescribeAsync(ct), await HealthLinesAsync(), await JobCountAsync(), WebPrintDescribe(listeners), AirPrintDescribe(listeners));
+                    listeners.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList(), ad, LastIssues(RecentLogLines()), Array.Empty<string>(), await NetDescribeAsync(ad, ct), await PowerDescribeAsync(ct), await HealthLinesAsync(), await JobCountAsync(), WebPrintDescribe(listeners), AirPrintDescribe(listeners), Security.AppLockEmbedded.Describe());
                 return One("summary.txt", SummaryFormatter.Format(data));
             }),
 

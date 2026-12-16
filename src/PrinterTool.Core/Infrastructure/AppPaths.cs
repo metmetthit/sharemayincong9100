@@ -22,6 +22,8 @@ public static class AppPaths
     public static string AirPrintStatusPath => Path.Combine(DataDirectory, "airprint-status.json");
     /// <summary>Thư mục tạm của AirPrint (tài liệu nhận từ điện thoại); xoá sạch khi service khởi động.</summary>
     public static string AirPrintTempDirectory => Path.Combine(DataDirectory, "airprint", "tmp");
+    /// <summary>Bản ghi "đã mở khoá" + bộ đếm sai mật khẩu (D32), mã hoá DPAPI.</summary>
+    public static string AppLockStatePath => Path.Combine(DataDirectory, "applock.state");
     public static string ExportDirectory => Path.Combine(DataDirectory, "export");
     public static string CatalogPath => Path.Combine(ExeDirectory, "drivers.json");
 

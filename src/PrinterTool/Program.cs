@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using PrinterTool.AppLockUi;
 using PrinterTool.Core.Infrastructure;
 using PrinterTool.Core.Server;
 
@@ -36,6 +37,9 @@ internal static class Program
         };
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
             Logger.Instance.Error("Lỗi không xử lý", e.ExceptionObject as Exception);
+
+        // D32: khoá mật khẩu — trước khi hiện MainForm (service --service ở trên đã return, không bị khoá).
+        if (!AppLockRuntime.EnsureUnlockedGui()) return 0;
 
         Application.Run(new MainForm());
         return 0;

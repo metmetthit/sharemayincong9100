@@ -13,8 +13,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
     <ForceDesignerDpiUnaware>true</ForceDesignerDpiUnaware>
-    <Version>1.3.1</Version>
-    <InformationalVersion>1.3.1+$([System.DateTime]::UtcNow.ToString("yyyyMMdd"))</InformationalVersion>
+    <Version>1.4.0</Version>
+    <InformationalVersion>1.4.0+$([System.DateTime]::UtcNow.ToString("yyyyMMdd"))</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <RuntimeIdentifiers>win-x64;win-x86</RuntimeIdentifiers>
     <!-- Publish: dotnet publish src/PrinterTool -c Release -r win-x64 -p:PublishSingleFile=true -p:SelfContained=true -p:IncludeNativeLibrariesForSelfExtract=true -->
@@ -44,5 +44,18 @@
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </None>
   </ItemGroup>
+
+  <!-- D32: khoá mật khẩu. File băm do lệnh cli make-password-hash tạo (gitignore). Có file thì nhúng vào exe;
+       thiếu file: build/test thường vẫn chạy (bản phát triển, không khoá), nhưng PUBLISH phải lỗi để không bao giờ ra exe không khoá. -->
+  <PropertyGroup>
+    <AppLockHashFile Condition="'$(AppLockHashFile)' == ''">$(MSBuildProjectDirectory)\AppLock\applock.hash</AppLockHashFile>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(AppLockHashFile)')">
+    <EmbeddedResource Include="$(AppLockHashFile)" LogicalName="PrinterTool.applock.hash" />
+  </ItemGroup>
+  <Target Name="AppLockPublishGuard" BeforeTargets="PrepareForPublish">
+    <Error Condition="!Exists('$(AppLockHashFile)')"
+           Text="Thiếu file mật khẩu '$(AppLockHashFile)'. Không thể publish exe không khoá. Hãy chạy: dotnet run --project src/PrinterTool -- --cli make-password-hash (nhập mật khẩu 2 lần) rồi publish lại." />
+  </Target>
 
 </Project>
