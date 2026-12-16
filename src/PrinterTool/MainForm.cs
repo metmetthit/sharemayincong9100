@@ -1,4 +1,4 @@
-using PrinterTool.AppLockUi;
+﻿using PrinterTool.AppLockUi;
 using PrinterTool.Core.Diagnostics;
 using PrinterTool.Core.Infrastructure;
 
@@ -36,19 +36,11 @@ public sealed class MainForm : Form
         Register(GroupPrinter, "In từ điện thoại", () => _phoneTab, "airprint mopria qr dien thoai phone");
         Register(GroupPrinter, "Sửa lỗi in", () => _troubleTab, "loi in hang doi spooler troubleshoot");
         Register(GroupPc, "Cấu hình máy", () => new SystemInfoTab(), "thong tin cpu ram gpu mainboard bios serial uuid o cung windows kich hoat");
-        // Opus: thay bằng new PcDriverTab() / new CleanupTab() khi gộp nhánh.
-        Register(GroupPc, "Driver máy tính", () => Placeholder("Driver máy tính"), "driver thieu loi thiet bi sao luu khoi phuc");
-        Register(GroupPc, "Dọn dẹp", () => Placeholder("Dọn dẹp"), "don rac temp cache thung rac giai phong dung luong");
+        Register(GroupPc, "Driver máy tính", () => new PcDriverTab(), "driver thieu loi thiet bi sao luu khoi phuc");
+        Register(GroupPc, "Dọn dẹp", () => new CleanupTab(), "don rac temp cache thung rac giai phong dung luong");
         Register(GroupServer, "Mạng", () => _networkTab, "network ip tinh public private lan");
         Register(GroupServer, "Nguồn điện", () => _powerTab, "dien sleep nguon power usb");
     }
-
-    private static Control Placeholder(string title) => new Label
-    {
-        Text = title + Environment.NewLine + Environment.NewLine + "Đang phát triển…",
-        Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Color.Gray, Font = new Font("Segoe UI", 12F),
-        AccessibleName = title + " - đang phát triển",
-    };
 
     public MainForm()
     {
