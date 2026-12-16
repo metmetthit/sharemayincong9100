@@ -64,6 +64,9 @@ internal static class Cli
           install-driver <infPath> [modelName]    (pnputil /add-driver, tuỳ chọn Add-PrinterDriver)
           make-password-hash [đường dẫn]          (tạo applock.hash: nhập mật khẩu 2 lần, ẩn; KHÔNG cần mở khoá; mặc định ghi vào src\PrinterTool\AppLock\)
           app-lock                                (xoá "nhớ mở khoá 8 giờ" trên máy này)
+          pc-drivers [--all]                      (Driver máy tính: liệt kê thiết bị lỗi driver; --all = mọi thiết bị kèm nhà cung cấp/phiên bản/ngày; exit 1 nếu có lỗi)
+          pc-drivers-backup [thư mục]             (xuất mọi driver bên thứ ba: pnputil /export-driver, dự phòng dism; mặc định D:\DriverBackup_<MÁY>_<ngày> hoặc Desktop)
+          pc-drivers-restore <thư mục> [--yes]    (pnputil /add-driver *.inf /subdirs /install; hỏi y/N trừ khi --yes)
         """;
 
     // ---------------------------------------------------------------- console
@@ -748,6 +751,11 @@ internal static class Cli
                 }
                 return ExitOk;
             }
+
+            case "pc-drivers":
+            case "pc-drivers-backup":
+            case "pc-drivers-restore":
+                return await PcDriverCli.RunAsync(cmd, rest, ct);
 
             default:
                 return UsageError($"Lệnh không biết: {a[0]}");
