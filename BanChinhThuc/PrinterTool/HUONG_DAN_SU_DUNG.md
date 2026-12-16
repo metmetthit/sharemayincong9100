@@ -1,5 +1,7 @@
-﻿# PrinterTool v1.4.0 — Hướng dẫn sử dụng cho kỹ thuật viên
+﻿# PrinterTool v1.5.0 — Hướng dẫn sử dụng cho kỹ thuật viên
 
+> **Mới ở bản 1.5.0:** giao diện đổi sang **menu bên trái** (các "tab" trong hướng dẫn này nay là mục trong menu), có ô **Tìm nhanh chức năng** (gõ không dấu được, Enter để mở). Thêm nhóm **MÁY TÍNH**: **Cấu hình máy**, **Driver máy tính**, **Dọn dẹp** (xem mục 10–12).
+>
 > **Mới ở bản 1.4.0: app có mật khẩu.** Mở app (hoặc chạy lệnh `--cli`) phải nhập mật khẩu của chủ tool. Nhập đúng thì **máy đó nhớ 8 giờ**. Sai 5 lần → chờ 1 phút. Nút **Khoá app** (thanh dưới cùng) khoá lại ngay — nên bấm trước khi rời máy khách. Phần đã cài (máy in phát qua mạng, máy trạm, in qua QR, AirPrint/Mopria) **vẫn chạy bình thường, không cần mật khẩu**. Quên / đổi mật khẩu: đặt mật khẩu mới rồi build lại exe (xem mục 9).
 >
 > **Mới ở bản 1.3.1:** in từ điện thoại (AirPrint/Mopria và quét QR) **nhanh hơn 3–5 lần** ở khâu máy chủ xử lý (PDF 1 trang ~1 giây thay vì ~3 giây). Máy in đen trắng được gửi ảnh xám nên dữ liệu gửi máy in nhỏ hơn ~4 lần. Chất lượng in giữ nguyên.
@@ -209,3 +211,25 @@ TCP 9100+ (in RAW), TCP 9180 (thông tin + gửi driver), UDP 9181 (tìm máy ch
 - Service phát máy in **không** bị khoá: máy chủ khởi động lại vẫn phát máy in bình thường.
 - **Đổi / quên mật khẩu** (làm trên máy có mã nguồn): trong thư mục dự án chạy `dotnet run --project src\PrinterTool -- --cli make-password-hash`, nhập mật khẩu mới 2 lần, rồi build lại exe. Exe cũ vẫn dùng mật khẩu cũ.
 - Lưu ý: khoá này chặn người dùng thông thường; người rành phần mềm vẫn có thể bẻ khoá file exe.
+
+## 10. Cấu hình máy — menu "MÁY TÍNH → Cấu hình máy" (từ bản 1.5.0)
+- Đồng hồ chạy trực tiếp: **CPU** (% + xung hiện tại), **RAM**, **GPU**, **Mạng** (tốc độ đang dùng), **Ổ cứng** (% bận). Đồng hồ chỉ chạy khi đang mở trang này.
+- Thông tin: máy (tên, loại Desktop/Laptop, hãng, model, serial), bo mạch chủ, BIOS/UEFI (UEFI/Legacy, Secure Boot), CPU, RAM từng thanh, card đồ hoạ (VRAM), ổ cứng (SSD/HDD/NVMe, phân vùng, còn trống), mạng (MAC, IP, gateway, DNS), Windows (phiên bản, ngày cài, thời gian chạy, **trạng thái kích hoạt — chỉ xem**), màn hình.
+- Nút: **Quét lại**, **Sao chép** (dán vào Zalo/tin nhắn), **Xuất Excel**, **Xuất PDF** (cần máy in ảo "Microsoft Print to PDF" có sẵn trong Windows).
+- Dòng lệnh: `PrinterTool.exe --cli sysinfo` (chữ), `--json`, hoặc `--xlsx D:\cauhinh.xlsx`.
+
+## 11. Driver máy tính — menu "MÁY TÍNH → Driver máy tính" (từ bản 1.5.0)
+- Mở trang là tự **quét thiết bị lỗi driver** (dấu chấm than trong Device Manager), kèm ý nghĩa mã lỗi bằng tiếng Việt. Tick **Hiện tất cả thiết bị** để xem mọi thiết bị và hãng/phiên bản/ngày driver.
+- **Tìm & cài driver**: chọn thiết bị (không chọn = mọi thiết bị lỗi sửa được bằng driver) → tool tìm theo thứ tự: thư mục `Drivers` cạnh exe → driver có sẵn trong máy → Windows Update → Microsoft Update Catalog (chỉ nguồn của Microsoft) → hiện bảng driver tìm được → **bấm đồng ý mới cài**.
+- **Sao lưu driver**: xuất mọi driver đang dùng ra thư mục (mặc định `D:\DriverBackup_<MÁY>_<ngày>`). Làm trước khi cài lại Windows. Có thể mất vài phút (máy thử: 87 driver, 4 GB).
+- **Khôi phục driver**: chọn thư mục đã sao lưu → đồng ý → cài lại toàn bộ. Có thể cần khởi động lại máy.
+- Tool KHÔNG gỡ driver, KHÔNG tắt thiết bị.
+- Dòng lệnh: `--cli pc-drivers [--all]`, `--cli pc-drivers-backup [thư mục]`, `--cli pc-drivers-restore <thư mục> [--yes]`.
+
+## 12. Dọn dẹp — menu "MÁY TÍNH → Dọn dẹp" (từ bản 1.5.0)
+- Mở trang là tự **quét** (khoảng 1 giây), hiện từng mục: số file, dung lượng. Tick mục muốn dọn → **Dọn dẹp** → xác nhận.
+- Các mục: file tạm của mọi tài khoản (chỉ file cũ hơn 24 giờ), file tạm Windows, cache Windows Update, báo cáo lỗi Windows, cache hình thu nhỏ, Delivery Optimization, **cache** trình duyệt (Chrome, Edge, Cốc Cốc, Brave, Firefox).
+- Mặc định **không tick** (vì có thể cần giữ): **Thùng rác**, **file dump màn hình xanh** (cần khi tìm nguyên nhân lỗi), **log cũ của Windows**.
+- An toàn: KHÔNG đụng Downloads, Documents, Desktop, Windows.old, dữ liệu cá nhân; KHÔNG xoá cookie, mật khẩu, lịch sử, dấu trang của trình duyệt. File đang mở tự bỏ qua. Trình duyệt đang mở sẽ được bỏ qua — đóng trình duyệt rồi quét lại.
+- Dọn cache Windows Update: tool tạm dừng dịch vụ Windows Update rồi bật lại như cũ.
+- Dòng lệnh: `--cli cleanup-scan`, `--cli cleanup-run <mục…|default> [--yes]`.

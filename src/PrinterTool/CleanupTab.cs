@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using PrinterTool.Core.Cleanup;
 using PrinterTool.Core.Infrastructure;
 
@@ -37,16 +37,19 @@ public sealed class CleanupTab : OpTabBase
         buttons.Controls.AddRange(new Control[] { _btnScan, _btnClean, CancelButton_ });
 
         var chk = new DataGridViewCheckBoxColumn { Name = "chk", HeaderText = "", Width = 32, SortMode = DataGridViewColumnSortMode.NotSortable };
-        var name = new DataGridViewTextBoxColumn { Name = "name", HeaderText = "Danh mục", Width = 210, ReadOnly = true, SortMode = DataGridViewColumnSortMode.NotSortable, DefaultCellStyle = { Font = new Font("Segoe UI", 9F, FontStyle.Bold), WrapMode = DataGridViewTriState.True } };
-        var desc = new DataGridViewTextBoxColumn { Name = "desc", HeaderText = "Mô tả", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, FillWeight = 100, MinimumWidth = 260, ReadOnly = true, SortMode = DataGridViewColumnSortMode.NotSortable, DefaultCellStyle = { WrapMode = DataGridViewTriState.True } };
+        var name = new DataGridViewTextBoxColumn { Name = "name", HeaderText = "Danh mục", Width = 170, ReadOnly = true, SortMode = DataGridViewColumnSortMode.NotSortable, DefaultCellStyle = { Font = new Font("Segoe UI", 9F, FontStyle.Bold), WrapMode = DataGridViewTriState.True } };
+        var desc = new DataGridViewTextBoxColumn { Name = "desc", HeaderText = "Mô tả", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, FillWeight = 100, MinimumWidth = 160, ReadOnly = true, SortMode = DataGridViewColumnSortMode.NotSortable, DefaultCellStyle = { WrapMode = DataGridViewTriState.True } };
         var files = new DataGridViewTextBoxColumn { Name = "files", HeaderText = "Số file", Width = 70, ReadOnly = true, SortMode = DataGridViewColumnSortMode.NotSortable, DefaultCellStyle = { Alignment = DataGridViewContentAlignment.TopRight } };
         var size = new DataGridViewTextBoxColumn { Name = "size", HeaderText = "Dung lượng", Width = 90, ReadOnly = true, SortMode = DataGridViewColumnSortMode.NotSortable, DefaultCellStyle = { Alignment = DataGridViewContentAlignment.TopRight } };
-        var res = new DataGridViewTextBoxColumn { Name = "res", HeaderText = "Kết quả", Width = 180, ReadOnly = true, SortMode = DataGridViewColumnSortMode.NotSortable, DefaultCellStyle = { WrapMode = DataGridViewTriState.True } };
+        var res = new DataGridViewTextBoxColumn { Name = "res", HeaderText = "Kết quả", Width = 150, ReadOnly = true, SortMode = DataGridViewColumnSortMode.NotSortable, DefaultCellStyle = { WrapMode = DataGridViewTriState.True } };
         _grid.Columns.AddRange(chk, name, desc, files, size, res);
         _grid.CurrentCellDirtyStateChanged += (_, _) => { if (_grid.IsCurrentCellDirty) _grid.CommitEdit(DataGridViewDataErrorContexts.Commit); };
         _grid.CellValueChanged += (_, e) => { if (e.ColumnIndex == 0 && e.RowIndex >= 0) OnCheckChanged(e.RowIndex); };
 
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 8 };
+        // Cột 100% (mặc định AutoSize → bảng rộng theo nội dung, bị cắt mép phải ở cửa sổ 1000px).
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.Resize += (_, _) => note.MaximumSize = new Size(Math.Max(200, layout.ClientSize.Width - 24), 0);
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -69,7 +72,11 @@ public sealed class CleanupTab : OpTabBase
 
         _btnScan.Click += async (_, _) => await ScanAsync();
         _btnClean.Click += async (_, _) => await CleanAsync();
+        // Mở trang lần đầu → tự quét (chỉ đọc, ~1 giây).
+        VisibleChanged += async (_, _) => { if (Visible && !_autoScanned) { _autoScanned = true; await ScanAsync(); } };
     }
+
+    private bool _autoScanned;
 
     /// <summary>Quét (có thể gọi từ ngoài, vd. khi mở trang).</summary>
     public Task ScanAsync() => ScanCoreAsync();

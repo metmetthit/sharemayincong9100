@@ -35,7 +35,7 @@ internal static class Cli
     private const string Usage = """
         PrinterTool.exe --cli <lệnh> [tham số]
           list-printers
-          sysinfo [--json]                        (chỉ đọc: cấu hình máy — CPU/RAM/GPU/ổ cứng/mạng/OS...)
+          sysinfo [--json | --xlsx <file>]        (chỉ đọc: cấu hình máy — CPU/RAM/GPU/ổ cứng/mạng/OS...)
           power-show                              (xem cấu hình nguồn điện; exit 1 nếu chưa tối ưu)
           uninstall [--server] [--client] [--power] [--data] [--all] [--yes]   (không --yes = chỉ liệt kê, không gỡ)
           jobs | job-delete <printer> <id> | printer-clear <printer> | printer-online <printer>
@@ -226,6 +226,14 @@ internal static class Cli
             case "sysinfo":
             {
                 var rep = await SystemInfoCollector.ScanAsync(null, ct);
+                int xi = Array.IndexOf(rest, "--xlsx");
+                if (xi >= 0)
+                {
+                    if (xi + 1 >= rest.Length) return UsageError("sysinfo --xlsx <file.xlsx>");
+                    ReportWriters.ToExcel(rep, rest[xi + 1]);
+                    Console.WriteLine($"Đã xuất Excel: {Path.GetFullPath(rest[xi + 1])}");
+                    return ExitOk;
+                }
                 Console.WriteLine(rest.Contains("--json") ? ReportWriters.ToJson(rep) : ReportWriters.ToText(rep));
                 return ExitOk;
             }
