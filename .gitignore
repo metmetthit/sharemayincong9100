@@ -1,0 +1,14 @@
+# Build
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+
+# File exe đã build (quá lớn cho git, dùng GitHub Releases nếu cần)
+BanChinhThuc/**/*.exe
+BanChinhThuc/**/*.pdb
+
+# Kết quả đo tốc độ và dữ liệu thử tạo lại được
+BanTest/speed/out/
+BanTest/speed/inputs/*.urf

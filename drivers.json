@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "drivers": [
+    {
+      "id": "example-canon-lbp2900",
+      "note": "VÍ DỤ - chưa có URL nên sẽ bị bỏ qua. Kỹ thuật viên điền url (link tải chính hãng) và sha256 rồi đổi id/models cho đúng.",
+      "models": ["Canon LBP2900"],
+      "hardwareIds": ["USBPRINT\\CanonLBP2900*"],
+      "arch": "x64",
+      "url": "",
+      "sha256": "",
+      "fileType": "zip",
+      "extractArgs": ""
+    },
+    {
+      "id": "example-generic-exe",
+      "note": "VÍ DỤ - gói .exe tự giải nén: extractArgs hỗ trợ {dest} (thư mục đích). Bắt buộc có sha256 mới chạy file .exe.",
+      "models": ["Ten May In Vi Du"],
+      "hardwareIds": ["USBPRINT\\VidDuHang*"],
+      "arch": "x86",
+      "url": "",
+      "sha256": "",
+      "fileType": "exe",
+      "extractArgs": "/s /x \"{dest}\""
+    }
+  ]
+}
