@@ -16,6 +16,7 @@ using PrinterTool.Core.Server;
 using PrinterTool.Core.WebPrint;
 using PrinterTool.Core.Ipp;
 using PrinterTool.Core.Security;
+using PrinterTool.Core.SystemInfo;
 using PrinterTool.AppLockUi;
 
 namespace PrinterTool;
@@ -33,6 +34,7 @@ internal static class Cli
     private const string Usage = """
         PrinterTool.exe --cli <lệnh> [tham số]
           list-printers
+          sysinfo [--json]                        (chỉ đọc: cấu hình máy — CPU/RAM/GPU/ổ cứng/mạng/OS...)
           power-show                              (xem cấu hình nguồn điện; exit 1 nếu chưa tối ưu)
           uninstall [--server] [--client] [--power] [--data] [--all] [--yes]   (không --yes = chỉ liệt kê, không gỡ)
           jobs | job-delete <printer> <id> | printer-clear <printer> | printer-online <printer>
@@ -210,6 +212,13 @@ internal static class Cli
                 AppLockRuntime.Service.Lock();
                 Logger.Instance.Info("Đã xoá trạng thái mở khoá (CLI app-lock).");
                 Console.WriteLine("Đã khoá app: lần sau phải nhập lại mật khẩu.");
+                return ExitOk;
+            }
+
+            case "sysinfo":
+            {
+                var rep = await SystemInfoCollector.ScanAsync(null, ct);
+                Console.WriteLine(rest.Contains("--json") ? ReportWriters.ToJson(rep) : ReportWriters.ToText(rep));
                 return ExitOk;
             }
 

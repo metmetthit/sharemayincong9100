@@ -15,3 +15,6 @@ BanTest/speed/inputs/*.urf
 
 # D32: băm mật khẩu app (tạo bằng --cli make-password-hash) — KHÔNG đưa lên GitHub
 src/PrinterTool/AppLock/applock.hash
+
+# Worktree của Claude
+.claude/

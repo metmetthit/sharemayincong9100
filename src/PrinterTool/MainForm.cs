@@ -14,6 +14,42 @@ public sealed class MainForm : Form
     private readonly NetworkTab _networkTab = new();
     private readonly PowerTab _powerTab = new();
 
+    // ------------------------------------------------------------------ menu trái (D33)
+    // Đăng ký chức năng: thêm một dòng vào RegisterEntries(). Trang tạo 1 lần (khi mở lần đầu) rồi giữ nguyên.
+    private readonly List<NavEntry> _entries = new();
+    private readonly Dictionary<NavEntry, Control> _pages = new();
+    private readonly NavListBox _nav = new() { Dock = DockStyle.Fill, TabStop = true };
+    private readonly TextBox _search = new() { Dock = DockStyle.Fill, BorderStyle = BorderStyle.FixedSingle, AccessibleName = "Tìm nhanh chức năng" };
+    private readonly Panel _host = new() { Dock = DockStyle.Fill, Padding = new Padding(4) };
+    private NavEntry? _current;
+
+    private const string GroupPrinter = "MÁY IN", GroupPc = "MÁY TÍNH", GroupServer = "MÁY CHỦ";
+
+    private void Register(string group, string title, Func<Control> factory, string keywords = "") =>
+        _entries.Add(new NavEntry(group, title, factory, keywords));
+
+    private void RegisterEntries()
+    {
+        Register(GroupPrinter, "Cài Driver", () => _driverTab, "driver may in cai dat usb");
+        Register(GroupPrinter, "Máy chủ (phát IP)", () => _serverTab, "server may chu chia se in ip cong 9100");
+        Register(GroupPrinter, "Máy trạm (1-Click)", () => _clientTab, "client may tram ket noi 1 click");
+        Register(GroupPrinter, "In từ điện thoại", () => _phoneTab, "airprint mopria qr dien thoai phone");
+        Register(GroupPrinter, "Sửa lỗi in", () => _troubleTab, "loi in hang doi spooler troubleshoot");
+        Register(GroupPc, "Cấu hình máy", () => new SystemInfoTab(), "thong tin cpu ram gpu mainboard bios serial uuid o cung windows kich hoat");
+        // Opus: thay bằng new PcDriverTab() / new CleanupTab() khi gộp nhánh.
+        Register(GroupPc, "Driver máy tính", () => Placeholder("Driver máy tính"), "driver thieu loi thiet bi sao luu khoi phuc");
+        Register(GroupPc, "Dọn dẹp", () => Placeholder("Dọn dẹp"), "don rac temp cache thung rac giai phong dung luong");
+        Register(GroupServer, "Mạng", () => _networkTab, "network ip tinh public private lan");
+        Register(GroupServer, "Nguồn điện", () => _powerTab, "dien sleep nguon power usb");
+    }
+
+    private static Control Placeholder(string title) => new Label
+    {
+        Text = title + Environment.NewLine + Environment.NewLine + "Đang phát triển…",
+        Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Color.Gray, Font = new Font("Segoe UI", 12F),
+        AccessibleName = title + " - đang phát triển",
+    };
+
     public MainForm()
     {
         Text = $"PrinterTool {AppInfo.Current} - Công cụ máy in cho kỹ thuật viên" + (AppLockRuntime.IsDevBuild ? AppLockRuntime.DevTitleSuffix : "");
@@ -22,21 +58,84 @@ public sealed class MainForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(1000, 700);
 
-        var tabs = new TabControl { Dock = DockStyle.Fill };
+        RegisterEntries();
 
-        var tabDriver = new TabPage("Cài Driver") { Padding = new Padding(4) };
-        _driverTab.Dock = DockStyle.Fill;
-        tabDriver.Controls.Add(_driverTab);
+        int dpi = DeviceDpi;
+        var left = new Panel { Dock = DockStyle.Left, Width = 210 * dpi / 96, BackColor = Color.FromArgb(246, 247, 249), Padding = new Padding(0) };
+        var searchBox = new Panel { Dock = DockStyle.Top, Height = 44 * dpi / 96, Padding = new Padding(10 * dpi / 96, 10 * dpi / 96, 10 * dpi / 96, 8 * dpi / 96), BackColor = left.BackColor };
+        searchBox.Controls.Add(_search);
+        NativeCue.Set(_search, "Tìm nhanh chức năng…");
+        var divider = new Panel { Dock = DockStyle.Right, Width = 1, BackColor = Color.FromArgb(218, 221, 226) };
+        left.Controls.Add(_nav);
+        left.Controls.Add(searchBox);
+        left.Controls.Add(divider);
 
-        tabs.TabPages.Add(tabDriver);
-        tabs.TabPages.Add(CreateTab("Máy chủ (phát IP)", _serverTab));
-        tabs.TabPages.Add(CreateTab("Máy trạm (1-Click)", _clientTab));
-        tabs.TabPages.Add(CreateTab("In từ điện thoại", _phoneTab));
-        tabs.TabPages.Add(CreateTab("Sửa lỗi in", _troubleTab));
-        tabs.TabPages.Add(CreateTab("Mạng", _networkTab));
-        tabs.TabPages.Add(CreateTab("Nguồn điện", _powerTab));
-        Controls.Add(tabs);
+        Controls.Add(_host);
+        Controls.Add(left);
         Controls.Add(BuildReportStrip());
+
+        _search.TextChanged += (_, _) => ApplyFilter();
+        _search.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Enter)
+            {
+                e.Handled = e.SuppressKeyPress = true;
+                if (_nav.FirstEntry() is { } first) { _nav.SelectEntry(first, raise: true); }
+            }
+            else if (e.KeyCode == Keys.Down) { e.Handled = e.SuppressKeyPress = true; _nav.Focus(); }
+            else if (e.KeyCode == Keys.Escape) { e.Handled = e.SuppressKeyPress = true; _search.Clear(); }
+        };
+        _nav.SelectedIndexChanged += (_, _) =>
+        {
+            if (_nav.SelectedItem is NavItem { Entry: { } en } && en != _current) ShowEntry(en);
+        };
+
+        ApplyFilter();
+        var start = _entries[0]; // "Cài Driver" chọn sẵn khi mở app
+        _nav.SelectEntry(start, raise: false);
+        ShowEntry(start);
+    }
+
+    /// <summary>Mở trang theo tên (không phân biệt dấu/hoa thường), vd. ShowPage("Cấu hình máy"). Trả false nếu không có.</summary>
+    public bool ShowPage(string name)
+    {
+        string n = NavSearch.Normalize(name);
+        var e = _entries.FirstOrDefault(x => NavSearch.Normalize(x.Title) == n) ?? _entries.FirstOrDefault(x => NavSearch.Normalize(x.Title).Contains(n));
+        if (e is null) return false;
+        if (_search.Text.Length > 0) _search.Clear(); // ApplyFilter dựng lại danh sách đầy đủ
+        _nav.SelectEntry(e, raise: false);
+        ShowEntry(e);
+        return true;
+    }
+
+    private void ApplyFilter()
+    {
+        string q = _search.Text;
+        var items = new List<NavItem>();
+        foreach (var g in _entries.GroupBy(x => x.Group))
+        {
+            var hit = g.Where(x => NavSearch.Matches(q, x.Title, x.Keywords)).ToList();
+            if (hit.Count == 0) continue;
+            items.Add(new NavItem(g.Key, null));
+            items.AddRange(hit.Select(x => new NavItem(x.Title, x)));
+        }
+        _nav.SetItems(items, _current);
+    }
+
+    private void ShowEntry(NavEntry e)
+    {
+        if (!_pages.TryGetValue(e, out var page))
+        {
+            page = e.Factory();
+            page.Dock = DockStyle.Fill;
+            page.Visible = false;
+            _host.Controls.Add(page);
+            _pages[e] = page;
+        }
+        if (_current is not null && _current != e && _pages.TryGetValue(_current, out var old)) old.Visible = false;
+        _current = e;
+        page.Visible = true;
+        page.BringToFront();
     }
 
     private Control BuildReportStrip()
@@ -79,14 +178,6 @@ public sealed class MainForm : Form
         return strip;
     }
 
-    private static TabPage CreateTab(string title, Control content)
-    {
-        var page = new TabPage(title) { Padding = new Padding(4) };
-        content.Dock = DockStyle.Fill;
-        page.Controls.Add(content);
-        return page;
-    }
-
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         _driverTab.Shutdown();
@@ -96,6 +187,7 @@ public sealed class MainForm : Form
         _troubleTab.Shutdown();
         _networkTab.Shutdown();
         _powerTab.Shutdown();
+        foreach (var p in _pages.Values.OfType<OpTabBase>()) p.Shutdown();
         base.OnFormClosing(e);
     }
 }

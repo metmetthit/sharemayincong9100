@@ -13,8 +13,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
     <ForceDesignerDpiUnaware>true</ForceDesignerDpiUnaware>
-    <Version>1.4.0</Version>
-    <InformationalVersion>1.4.0+$([System.DateTime]::UtcNow.ToString("yyyyMMdd"))</InformationalVersion>
+    <Version>1.5.0</Version>
+    <InformationalVersion>1.5.0+$([System.DateTime]::UtcNow.ToString("yyyyMMdd"))</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <RuntimeIdentifiers>win-x64;win-x86</RuntimeIdentifiers>
     <!-- Publish: dotnet publish src/PrinterTool -c Release -r win-x64 -p:PublishSingleFile=true -p:SelfContained=true -p:IncludeNativeLibrariesForSelfExtract=true -->
